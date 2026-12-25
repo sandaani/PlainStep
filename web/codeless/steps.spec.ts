@@ -253,6 +253,32 @@ test.describe('more step types', () => {
     await expect(runSteps(page, [{ upload: { tap: 'Choose files', file: 'missing.txt' } }], env, dir)).rejects.toThrow(/upload: no file/);
   });
 
+  test('upload handles a file input created off the DOM on click', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('report.txt');
+    fs.writeFileSync(file, 'report');
+    await page.setContent(`<button>Attach</button><p></p>
+      <script>
+        document.querySelector('button').onclick = () => {
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.onchange = () => document.querySelector('p').textContent = input.files[0].name;
+          input.click();
+        };
+      </script>`);
+    await run(page, { upload: { tap: 'Attach', file } });
+    await expect(page.locator('p')).toHaveText('report.txt');
+  });
+
+  test('upload names the button when no picker opens', async ({ page }, testInfo) => {
+    const file = testInfo.outputPath('report.txt');
+    fs.writeFileSync(file, 'report');
+    await page.setContent('<button>Attach</button>');
+    page.setDefaultTimeout(1500);
+    await expect(run(page, { upload: { tap: 'Attach', file } })).rejects.toThrow(
+      /upload: tapping "Attach" didn't open a file picker/,
+    );
+  });
+
   test('download checks the file name', async ({ page }) => {
     await page.setContent('<a download="result.svg" href="data:image/svg+xml,%3Csvg%2F%3E">Download</a>');
     await run(page, { download: { tap: 'Download', name: 'result.svg' } });
