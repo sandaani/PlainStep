@@ -240,6 +240,19 @@ test.describe('more step types', () => {
     ).rejects.toThrow(/upload: no file/);
   });
 
+  test('upload can choose files from a button that opens the picker', async ({ page }, testInfo) => {
+    const dir = testInfo.outputPath('flow');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'one.txt'), 'one');
+    fs.writeFileSync(path.join(dir, 'two.txt'), 'two');
+    await page.setContent(`<button onclick="document.querySelector('input').click()">Choose files</button>
+      <input type="file" hidden multiple onchange="document.querySelector('p').textContent = Array.from(this.files, f => f.name).join(', ')"><p></p>`);
+    const env = { fixed: {}, defaults: {} };
+    await runSteps(page, [{ upload: { tap: 'Choose files', file: ['one.txt', 'two.txt'] } }], env, dir);
+    await expect(page.locator('p')).toHaveText('one.txt, two.txt');
+    await expect(runSteps(page, [{ upload: { tap: 'Choose files', file: 'missing.txt' } }], env, dir)).rejects.toThrow(/upload: no file/);
+  });
+
   test('download checks the file name', async ({ page }) => {
     await page.setContent('<a download="result.svg" href="data:image/svg+xml,%3Csvg%2F%3E">Download</a>');
     await run(page, { download: { tap: 'Download', name: 'result.svg' } });
